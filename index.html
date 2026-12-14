@@ -12,10 +12,23 @@ const $=id=>document.getElementById(id),q=$('q'),day=$('day'),topic=$('topic'),i
 function add(parent,tag,text){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 const dateText=d=>new Date(d+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 async function archive(){
-for(const url of ['https://archanapillai25.github.io/daily-ai-tech-news/archive.json','https://raw.githubusercontent.com/archanapillai25/daily-ai-tech-news/main/archive.json']){
-try{const response=await fetch(url,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(9000)});if(response.ok){const data=await response.json();if(Array.isArray(data)&&data.length)return data}}catch{}
+const cacheBust='?v='+Date.now();
+const sources=[
+'https://raw.githubusercontent.com/archanapillai25/daily-ai-tech-news/main/archive.json'+cacheBust,
+'https://archanapillai25.github.io/daily-ai-tech-news/archive.json'+cacheBust
+];
+let lastError;
+for(const url of sources){
+try{
+const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
+if(!response.ok)throw Error('HTTP '+response.status);
+const data=await response.json();
+if(!Array.isArray(data)||!data.length||!data.every(item=>item&&/^\\d{4}-\\d{2}-\\d{2}$/.test(item.date)&&typeof item.title==='string'&&Array.isArray(item.cards)))throw Error('Archive JSON failed schema validation');
+data.sort((a,b)=>b.date.localeCompare(a.date));
+return data;
+}catch(error){lastError=error}
 }
-throw Error('Archive unavailable')
+throw Error('Archive unavailable: '+(lastError?.message||'all sources failed'))
 }
 archive().then(data=>{
 data.sort((a,b)=>b.date.localeCompare(a.date));const dates=new Set(data.map(d=>d.date)),months=[...new Set(data.map(d=>d.date.slice(0,7)))].sort(),cal=$('calendar');
